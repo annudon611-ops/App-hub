@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon App Hub</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        :root {
+            --bg-dark: #0e0e0e;
+            --glass-bg: rgba(20, 20, 30, 0.5);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --neon-purple: #9f00ff;
+            --neon-cyan: #00ffff;
+            --neon-pink: #ff00ff;
+            --text-color: #ffffff;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at top left, rgba(159, 0, 255, 0.2), transparent 30%), 
+                radial-gradient(circle at bottom right, rgba(0, 255, 255, 0.2), transparent 30%);
+            background-attachment: fixed;
+            color: var(--text-color);
+            min-height: 100vh;
+        }
+
+        /* --- Header --- */
+        header {
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .menu-btn { font-size: 1.5rem; cursor: pointer; color: var(--neon-cyan); }
+        .logo-text { 
+            font-size: 1.5rem; 
+            font-weight: 700;
+            background: linear-gradient(90deg, #ff00ff, #9f00ff, #00ffff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* --- Side Menu --- */
+        #side-menu {
+            position: fixed; top: 0; left: -300px;
+            width: 280px; height: 100vh;
+            background: var(--bg-dark);
+            border-right: 1px solid var(--glass-border);
+            padding: 20px;
+            transition: 0.3s;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        #side-menu.open { left: 0; }
+        .close-menu { align-self: flex-end; font-size: 1.5rem; cursor: pointer; }
+        .menu-link {
+            color: white; text-decoration: none; font-size: 1.2rem;
+            padding: 10px; border-radius: 10px; transition: 0.3s;
+        }
+        .menu-link:hover { background: rgba(255,255,255,0.1); color: var(--neon-cyan); }
+        .overlay-bg {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 150;
+            display: none;
+        }
+
+        /* --- Filters & Search --- */
+        .controls {
+            padding: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        input[type="search"] {
+            width: 100%; max-width: 400px;
+            padding: 12px 20px;
+            background: rgba(0,0,0,0.4);
+            border: 1px solid var(--glass-border);
+            border-radius: 50px;
+            color: white; outline: none;
+        }
+        input:focus { border-color: var(--neon-cyan); }
+
+        .filter-btn {
+            padding: 8px 20px;
+            border-radius: 50px;
+            border: 1px solid var(--neon-purple);
+            background: transparent;
+            color: white;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .filter-btn.active, .filter-btn:hover {
+            background: var(--neon-purple);
+            box-shadow: 0 0 10px var(--neon-purple);
+        }
+
+        /* --- Grid --- */
+        .app-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 25px;
+            padding: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            border-radius: 25px;
+            border: 1px solid var(--glass-border);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            transition: 0.3s;
+        }
+        .glass-card:hover { transform: translateY(-5px); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+
+        .app-icon {
+            width: 80px; height: 80px;
+            border-radius: 20px;
+            object-fit: cover;
+            margin-bottom: 15px;
+            background: #333;
+        }
+
+        .app-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 5px; color: white; }
+        .rating { color: #ffd700; margin-bottom: 15px; font-size: 0.9rem; }
+
+        .btn-play {
+            width: 100%;
+            padding: 10px;
+            border-radius: 50px;
+            background: linear-gradient(90deg, #00ffff, #0077ff);
+            border: none;
+            color: #000;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-play:hover { transform: scale(1.05); }
+
+        /* --- Forms (Profile/Upload) --- */
+        .view-section {
+            display: none;
+            padding: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .view-section.active { display: block; }
+        
+        .form-box {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            border-radius: 25px;
+            border: 1px solid var(--glass-border);
+            padding: 30px;
+        }
+
+        label { display: block; margin-top: 15px; margin-bottom: 5px; color: #ccc; }
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            background: rgba(0,0,0,0.4);
+            border: 1px solid var(--glass-border);
+            border-radius: 15px;
+            color: white; outline: none;
+        }
+        textarea { resize: vertical; }
+
+        .btn-submit {
+            width: 100%; margin-top: 20px;
+            padding: 12px; border-radius: 50px;
+            background: linear-gradient(90deg, var(--neon-purple), var(--neon-pink));
+            border: none; color: white; font-weight: 700; cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-submit:hover { transform: scale(1.05); }
+
+        /* --- Full Screen Player Modal --- */
+        #play-modal {
+            position: fixed; top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            background: #000;
+            z-index: 1000;
+            display: none;
+        }
+        #game-frame {
+            width: 100%; height: 100%;
+            border: none;
+            display: block;
+        }
+        .close-play {
+            position: absolute; top: 20px; right: 20px;
+            background: rgba(255, 0, 0, 0.7);
+            color: white;
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; font-size: 1.2rem;
+            z-index: 1001;
+            border: 2px solid white;
+        }
+
+        /* --- Notifications --- */
+        #notif-badge {
+            position: absolute; top: -5px; right: -5px;
+            background: var(--neon-pink);
+            color: white; font-size: 0.7rem;
+            padding: 2px 6px; border-radius: 10px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header>
+        <div onclick="toggleMenu()">
+            <i class="fas fa-bars menu-btn"></i>
+            <span id="notif-badge">!</span>
+        </div>
+        <div class="logo-text">NeonHub</div>
+        <div style="width: 24px;"></div> <!-- Spacer for balance -->
+    </header>
+
+    <!-- Side Menu -->
+    <div class="overlay-bg" id="overlay" onclick="toggleMenu()"></div>
+    <div id="side-menu">
+        <span class="close-menu" onclick="toggleMenu()">&times;</span>
+        <a href="#" class="menu-link" onclick="showView('home')">Home</a>
+        <a href="#" class="menu-link" onclick="showView('profile')">User Profile</a>
+        <a href="#" class="menu-link" onclick="showView('upload')">Upload App/Game</a>
+        <div id="notif-area" style="margin-top:auto; color:#ccc; font-size:0.9rem;"></div>
+    </div>
+
+    <!-- MAIN HOME VIEW -->
+    <div id="view-home" class="view-section active" style="max-width: 1200px;">
+        <div class="controls">
+            <input type="search" id="search-bar" placeholder="Search apps...">
+            <button class="filter-btn active" onclick="filterItems('all', this)">All</button>
+            <button class="filter-btn" onclick="filterItems('Game', this)">Games</button>
+            <button class="filter-btn" onclick="filterItems('App', this)">Apps</button>
+        </div>
+        <div class="app-grid" id="app-grid">
+            <!-- Items injected via JS -->
+        </div>
+    </div>
+
+    <!-- PROFILE VIEW -->
+    <div id="view-profile" class="view-section">
+        <h2>User Profile</h2>
+        <div class="form-box">
+            <label>Display Name</label>
+            <input type="text" id="prof-name" placeholder="Your Name">
+            
+            <label>Email Address</label>
+            <input type="email" id="prof-email" placeholder="Required for notifications">
+            
+            <button class="btn-submit" onclick="saveProfile()">Save Profile</button>
+        </div>
+    </div>
+
+    <!-- UPLOAD VIEW -->
+    <div id="view-upload" class="view-section">
+        <h2>Submit App/Game</h2>
+        <div class="form-box">
+            <label>HTML Code</label>
+            <textarea id="up-code" rows="8" placeholder="Paste your single-file HTML/JS code..."></textarea>
+
+            <label>Title</label>
+            <input type="text" id="up-title" placeholder="Project Title">
+
+            <label>Logo URL</label>
+            <input type="text" id="up-logo" placeholder="https://image-link.com/logo.png">
+
+            <label>Type</label>
+            <select id="up-type">
+                <option value="Game">Game</option>
+                <option value="App">App</option>
+            </select>
+
+            <button class="btn-submit" onclick="submitApp()">Submit for Review</button>
+        </div>
+    </div>
+
+    <!-- Full Screen Player -->
+    <div id="play-modal">
+        <div class="close-play" onclick="closeGame()">&times;</div>
+        <iframe id="game-frame"></iframe>
+    </div>
+
+    <script>
+        // --- IMPORTANT: ”9æ7”9æ7PASTE YOUR FIREBASE”9æ7”9æ7 CONFIGURATION HERE ---
+        const firebaseConfig = {
+  apiKey: "AIzaSyAWe7iNqf7ZcfTOgCqEbBCnsYmj7j8XvA8",
+  authDomain: "tournament-fc69c.firebaseapp.com",
+  projectId: "tournament-fc69c",
+  storageBucket: "tournament-fc69c.firebasestorage.app",
+  messagingSenderId: "402327783703",
+  appId: "1:402327783703:web:85887ac520080278e88f52"
+};
+        // --- END OF FIREBASE CONFIGURATION ---
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // --- Navigation ---
+        function toggleMenu() {
+            document.getElementById('side-menu').classList.toggle('open');
+            const overlay = document.getElementById('overlay');
+            overlay.style.display = overlay.style.display === 'block' ? 'none' : 'block';
+        }
+
+        function showView(viewName) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+            document.getElementById('view-' + viewName).classList.add('active');
+            toggleMenu(); // Close menu after click
+        }
+
+        // --- Profile Logic ---
+        function loadProfile() {
+            const name = localStorage.getItem('neon_user_name');
+            const email = localStorage.getItem('neon_user_email');
+            if(name) document.getElementById('prof-name').value = name;
+            if(email) {
+                document.getElementById('prof-email').value = email;
+                checkNotifications(email);
+            }
+        }
+        
+        function saveProfile() {
+            const name = document.getElementById('prof-name').value;
+            const email = document.getElementById('prof-email').value;
+            if(!name || !email) return alert("Please fill both fields.");
+            
+            localStorage.setItem('neon_user_name', name);
+            localStorage.setItem('neon_user_email', email);
+            alert("Profile Saved!");
+            checkNotifications(email);
+        }
+
+        // --- Submission Logic ---
+        function submitApp() {
+            const name = localStorage.getItem('neon_user_name');
+            const email = localStorage.getItem('neon_user_email');
+            
+            if(!name || !email) {
+                alert("Please complete your User Profile before submitting.");
+                showView('profile');
+                return;
+            }
+
+            const code = document.getElementById('up-code').value;
+            const title = document.getElementById('up-title').value;
+            const logo = document.getElementById('up-logo').value;
+            const type = document.getElementById('up-type').value;
+
+            if(!code || !title) return alert("Code and Title are required.");
+
+            const submission = {
+                title, logo, type, code,
+                submitterName: name,
+                submitterEmail: email,
+                timestamp: Date.now()
+            };
+
+            db.ref('pendingSubmissions').push(submission).then(() => {
+                alert("Submitted successfully! Waiting for Admin approval.");
+                showView('home');
+                // clear form
+                document.getElementById('up-code').value = "";
+                document.getElementById('up-title').value = "";
+            }).catch(e => alert(e.message));
+        }
+
+        // --- Main Grid & Filter Logic ---
+        let allItems = [];
+        let currentFilter = 'all';
+
+        db.ref('items').on('value', snapshot => {
+            allItems = [];
+            const data = snapshot.val();
+            if(data) {
+                Object.keys(data).forEach(key => {
+                    allItems.push({ id: key, ...data[key] });
+                });
+            }
+            renderGrid();
+        });
+
+        document.getElementById('search-bar').addEventListener('input', renderGrid);
+
+        function filterItems(type, btn) {
+            currentFilter = type;
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            if(btn) btn.classList.add('active');
+            renderGrid();
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('app-grid');
+            const search = document.getElementById('search-bar').value.toLowerCase();
+            grid.innerHTML = '';
+
+            const filtered = allItems.filter(item => {
+                const matchesType = currentFilter === 'all' || item.type === currentFilter;
+                const matchesSearch = item.title.toLowerCase().includes(search);
+                return matchesType && matchesSearch;
+            });
+
+            if(filtered.length === 0) {
+                grid.innerHTML = '<p style="text-align:center; width:100%; color:#888;">No items found.</p>';
+                return;
+            }
+
+            filtered.forEach(item => {
+                // Calc rating
+                const avg = item.ratingCount > 0 ? (item.ratingSum / item.ratingCount).toFixed(1) : "5.0";
+                
+                const div = document.createElement('div');
+                div.className = 'glass-card';
+                div.innerHTML = `
+                    <img src="${item.logo || 'https://via.placeholder.com/80'}" class="app-icon" onerror="this.src='https://via.placeholder.com/80'">
+                    <div class="app-title">${item.title}</div>
+                    <div class="rating">
+                        <i class="fas fa-star"></i> ${avg} (${item.ratingCount})
+                    </div>
+                    <button class="btn-play" onclick="playGame('${item.id}')">Play</button>
+                `;
+                grid.appendChild(div);
+            });
+        }
+
+        // --- Play Functionality (Full Screen Fix) ---
+        function playGame(id) {
+            const item = allItems.find(i => i.id === id);
+            if(!item) return;
+
+            const modal = document.getElementById('play-modal');
+            const iframe = document.getElementById('game-frame');
+            
+            // Inject Full Screen CSS + User Code
+            const fullScreenCSS = "<style>html, body { margin: 0; padding: 0; height: 100vh; width: 100vw; overflow: hidden; } * { box-sizing: border-box; }</style>";
+            
+            iframe.srcdoc = fullScreenCSS + item.code;
+            modal.style.display = 'block';
+
+            // Handle Rating (Simulated simple 5 star addition on play for simplicity, or separate logic)
+            // Ideally, we'd have a rating UI. For now, let's just log view.
+        }
+
+        function closeGame() {
+            document.getElementById('play-modal').style.display = 'none';
+            document.getElementById('game-frame').srcdoc = "";
+        }
+
+        // --- Notifications ---
+        function sanitizeEmail(email) {
+            return email.replace(/[.#$[\]]/g, "_");
+        }
+
+        function checkNotifications(email) {
+            const cleanEmail = sanitizeEmail(email);
+            db.ref('notifications/' + cleanEmail).on('value', snap => {
+                const data = snap.val();
+                if(data) {
+                    const keys = Object.keys(data);
+                    const lastKey = keys[keys.length - 1];
+                    const notif = data[lastKey];
+                    
+                    document.getElementById('notif-badge').style.display = 'block';
+                    document.getElementById('notif-area').innerHTML = `
+                        <div style="padding:10px; background:rgba(255,0,255,0.2); border-radius:10px; margin-top:10px;">
+                            <strong>Notification:</strong><br>
+                            ${notif.message}
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        // Init
+        loadProfile();
+
+    </script>
+</body>
+</html>
